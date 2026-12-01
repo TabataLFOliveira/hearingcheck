@@ -124,9 +124,9 @@ h1.result-primary {
 }
 .voucher-image {
   display: block;
-  width: min(100%, 22rem);
+  width: 100%;
   height: auto;
-  margin: 0.9rem auto 0.2rem;
+  margin: 0.9rem 0 0.2rem;
 }
 
 .notice {
