@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import hearingCheckLogo from "./assets/hearingcheck-logo.png";
+import voucherImage from "./assets/voucher-avaliacao.png";
 import { requestJson } from "./api";
-import { ANSWER_LABEL, REMINDER, RESULT_VOUCHER, TERMS } from "../shared/copy";
+import { ANSWER_LABEL, REMINDER, TERMS } from "../shared/copy";
 import { QUESTIONNAIRE_VERSION, QUESTIONS } from "../shared/questions";
 import type { AnswerValue } from "../shared/types";
 
@@ -272,9 +273,8 @@ export function TestFlow() {
         <section className="card">
           <p className="eyebrow">Resultado</p>
           <h1 className="result-primary" ref={headingRef} tabIndex={-1}>{result.body}</h1>
-          <p className="result-secondary">{result.title}</p>
           <div className="notice">{result.reminder || REMINDER}</div>
-          <p className="voucher">{RESULT_VOUCHER}</p>
+          <img className="voucher-image" src={voucherImage} alt="Voucher exclusivo Ouvix. Avaliação auditiva completa 100% gratuita." />
           {error && <p className="error" role="alert">{error}</p>}
           <button className="btn" type="button" onClick={conclude} disabled={busy}>
             {busy ? "Salvando…" : "Concluir"}

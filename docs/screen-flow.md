@@ -54,11 +54,11 @@ Objetivo: mostrar a orientação, sem a pontuação.
 
 Elementos:
 
-A orientação do resultado em destaque, com a frase curta do nível logo abaixo.
+Um parágrafo com a orientação do resultado, em preto.
 
 Lembrete de que o teste é uma pré-triagem.
 
-Voucher: "Benefício exclusivo: você garantiu uma avaliação auditiva 100% gratuita."
+Imagem do voucher de avaliação auditiva completa gratuita.
 
 Botão: "Concluir"
 
