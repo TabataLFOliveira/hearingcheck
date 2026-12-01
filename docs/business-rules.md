@@ -12,7 +12,7 @@ O questionário será destinado ao público definido durante a etapa de pesquisa
 
 O usuário informa nome e WhatsApp na segunda página, depois do consentimento e antes das perguntas.
 
-O cálculo usa 10 perguntas. A 11ª pergunta, sobre exame de audiometria anterior, é registrada para a equipe de avaliação e não entra na pontuação.
+O questionário atual tem 8 perguntas, todas pontuadas. As perguntas sobre tristeza, telefone e exame de audiometria anterior saíram. Sessões já gravadas nas versões de 10 ou 11 perguntas continuam com o texto e a escala da época.
 
 ## RN04 — Pontuação
 
@@ -22,19 +22,19 @@ A pontuação será calculada internamente pelo sistema de acordo com as respost
 - Às vezes = 2 pontos
 - Não = 0 pontos
 
-A pontuação máxima possível será de 40 pontos.
+No questionário de 8 perguntas, a pontuação máxima é 32 pontos. Questionários anteriores de 10 itens pontuados continuam com máximo de 40.
 
 Os valores da pontuação não serão apresentados individualmente ao usuário durante o preenchimento do questionário.
 
 ## RN05 — Classificação do resultado
 
-O resultado será classificado em três níveis:
+O resultado será classificado em três níveis. As faixas de 8 perguntas acompanham a mesma proporção do HHIE-S de 10 itens (máximo 40):
 
-- Nível 1 — De 0 a 8 pontos: Audição Saudável
-- Nível 2 — De 10 a 24 pontos: Alerta Leve a Moderado
-- Nível 3 — De 26 a 40 pontos: Alerta Importante / Severo
+- Nível 1 — De 0 a 6 pontos: Audição Saudável (até 20%, como 0 a 8 de 40)
+- Nível 2 — De 8 a 20 pontos: Alerta Leve a Moderado (de 25% a 62,5%, como 10 a 24 de 40)
+- Nível 3 — De 22 a 32 pontos: Alerta Importante / Severo (a partir de cerca de 69%, como 26 de 40)
 
-A classificação será realizada automaticamente pelo sistema após o preenchimento das 10 perguntas pontuadas e da pergunta sobre audiometria.
+A classificação será realizada automaticamente pelo sistema após o preenchimento das 8 perguntas. Na escala antiga, os níveis continuam 0 a 8, 10 a 24 e 26 a 40.
 
 ## RN06 — Apresentação do resultado
 

@@ -19,6 +19,7 @@ type Lead = {
   statusLabel: string;
   createdAt: string;
   score?: number;
+  scoreMax?: number;
   message?: string;
   waUrl?: string;
   answers?: { questionId: number; text: string; label: string; scored: boolean }[];
@@ -243,7 +244,7 @@ export function Panel() {
               <h2>{detail.name}</h2>
               <p>{detail.whatsappDisplay}</p>
               <p className={levelClass(detail.level)}>{detail.levelLabel}</p>
-              {typeof detail.score === "number" && <p className="score">Pontuação interna: {detail.score} de 40</p>}
+              {typeof detail.score === "number" && <p className="score">Pontuação interna: {detail.score} de {detail.scoreMax ?? 40}</p>}
               {detail.level == null && <p className="hint">Esta pessoa ainda não terminou o teste.</p>}
               {detail.level != null && staff.role === "recepcao" && (
                 <p className="hint">A pontuação e as respostas ficam com a equipe de avaliação.</p>

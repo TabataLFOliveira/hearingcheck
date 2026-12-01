@@ -20,7 +20,7 @@ Caso de uso: Realizar questionário
 Ator: Usuário
 
 Objetivo:
-Responder às 10 perguntas pontuadas e à pergunta sobre audiometria para obter uma classificação de pré-triagem.
+Responder às 8 perguntas para obter uma classificação de pré-triagem.
 
 Fluxo principal:
 1. Usuário aceita os termos e informa nome e WhatsApp.
@@ -29,8 +29,8 @@ Fluxo principal:
 4. Sistema registra a resposta.
 5. Sistema atualiza a barra de progresso.
 6. Sistema apresenta a próxima pergunta.
-7. O processo continua até a pergunta sobre audiometria, que não entra na pontuação.
-8. Sistema calcula a pontuação só com as 10 primeiras respostas.
+7. O processo continua até a oitava pergunta.
+8. Sistema calcula a pontuação das 8 respostas, com máximo de 32 pontos.
 9. Sistema determina a classificação.
 10. Sistema apresenta o resultado, sem mostrar a pontuação.
 11. Sistema confirma que a equipe poderá entrar em contato.

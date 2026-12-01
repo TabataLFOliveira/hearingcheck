@@ -32,23 +32,21 @@ Botões: "Voltar" e "Começar o teste"
 
 Ação: ao confirmar, o pedido entra na fila da clínica e a primeira pergunta aparece. Se a pessoa sair no meio, a equipe já tem o contato e vê o teste como em andamento.
 
-## Telas 03 a 13 — Questionário
+## Telas 03 a 10 — Questionário
 
-Objetivo: aplicar as 10 perguntas da pontuação e, por último, a pergunta sobre audiometria.
+Objetivo: aplicar as 8 perguntas pontuadas.
 
 Elementos:
 
-Barra de progresso e "Pergunta N de 11".
+Barra de progresso e "Pergunta N de 8".
 
-Respostas "Sim", "Às vezes" e "Não" nas 10 primeiras.
+Respostas "Sim", "Às vezes" e "Não".
 
-Respostas "Sim" e "Não" na pergunta "Você já fez um exame de audiometria alguma vez?".
+Botão "Próxima" até a pergunta 7. Botão "Finalizar teste" na pergunta 8.
 
-Botão "Próxima" até a pergunta 10. Botão "Finalizar teste" na pergunta 11.
+Ação: a pontuação interna vai de 0 a 32 e não aparece para quem faz o teste.
 
-Ação: a pergunta 11 fica gravada para a avaliação e não altera a pontuação de 0 a 40.
-
-## Tela 14 — Resultado
+## Tela 11 — Resultado
 
 Objetivo: mostrar a orientação, sem a pontuação.
 
@@ -62,7 +60,7 @@ Imagem do voucher de avaliação auditiva completa gratuita.
 
 Botão: "Concluir"
 
-## Tela 15 — Confirmação
+## Tela 12 — Confirmação
 
 Objetivo: encerrar informando o contato da equipe.
 

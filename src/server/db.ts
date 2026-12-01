@@ -20,7 +20,7 @@ import {
 import { cleanTracking, resolveOrigin } from "../shared/origin.js";
 import { formatWhatsapp, normalizeName, normalizeWhatsapp, whatsappLink } from "../shared/phone.js";
 import { QUESTIONNAIRE_VERSION, allowedAnswers, questionsFor } from "../shared/questions.js";
-import { levelForScore, scoreAnswers } from "../shared/scoring.js";
+import { ANSWER_POINTS, levelForScore, scoreAnswers } from "../shared/scoring.js";
 import type { AnswerValue, LeadStatus, Level, Origin, Role, TrackingInput } from "../shared/types.js";
 import { LEAD_STATUSES, ORIGINS } from "../shared/types.js";
 
@@ -80,6 +80,7 @@ export type LeadListItem = {
   statusLabel: string;
   createdAt: string;
   score?: number;
+  scoreMax?: number;
 };
 
 export type LeadDetail = LeadListItem & {
@@ -288,7 +289,7 @@ function seedDemoLeads(db: DatabaseSync): void {
       name: "Ana Demo",
       phone: "11900000001",
       tracking: { utmSource: "google", utmMedium: "cpc", utmCampaign: "busca-setembro" },
-      answers: ["sim", "sim", "sim", "sim", "sim", "sim", "sim", "sim", "nao", "nao", "sim"],
+      answers: ["sim", "sim", "sim", "sim", "sim", "sim", "sim", "sim"],
       status: "novo",
       hoursAgo: 5,
     },
@@ -296,7 +297,7 @@ function seedDemoLeads(db: DatabaseSync): void {
       name: "Carlos Demo",
       phone: "21900000002",
       tracking: { utmSource: "instagram", utmMedium: "paid", utmCampaign: "reels-familia" },
-      answers: ["sim", "sim", "sim", "sim", "nao", "nao", "nao", "nao", "nao", "nao", "nao"],
+      answers: ["sim", "sim", "sim", "sim", "nao", "nao", "nao", "nao"],
       status: "em_contato",
       hoursAgo: 26,
     },
@@ -304,7 +305,7 @@ function seedDemoLeads(db: DatabaseSync): void {
       name: "Marina Demo",
       phone: "11900000003",
       tracking: { origem: "site", utmCampaign: "home-ouvix" },
-      answers: ["nao", "nao", "nao", "nao", "nao", "nao", "nao", "nao", "sim", "nao", "sim"],
+      answers: ["nao", "nao", "nao", "nao", "nao", "nao", "nao", "nao"],
       status: "agendado",
       hoursAgo: 50,
     },
@@ -312,7 +313,7 @@ function seedDemoLeads(db: DatabaseSync): void {
       name: "Paulo Demo",
       phone: "11900000004",
       tracking: { origem: "totem" },
-      answers: ["sim", "sim", "sim", "sim", "sim", "sim", "sim", "nao", "nao", "nao", "nao"],
+      answers: ["sim", "sim", "sim", "sim", "sim", "sim", "sim", "nao"],
       status: "sem_retorno",
       hoursAgo: 72,
     },
@@ -398,10 +399,10 @@ export function finishSession(db: DatabaseSync, sessionId: string): { title: str
   if (catalog.some((question) => !byId.has(question.id))) {
     throw new DbError(400, "Responda todas as perguntas antes de ver o resultado.");
   }
-  const score = scoreAnswers(
-    catalog.filter((question) => question.scored).map((question) => byId.get(question.id) as AnswerValue),
-  );
-  const level = levelForScore(score);
+  const scored = catalog.filter((question) => question.scored).map((question) => byId.get(question.id) as AnswerValue);
+  const maximum = scored.length * ANSWER_POINTS.sim;
+  const score = scoreAnswers(scored);
+  const level = levelForScore(score, maximum);
   const now = new Date().toISOString();
   db.prepare("UPDATE sessions SET finished_at = ?, score = ?, level = ? WHERE id = ?").run(now, score, level, sessionId);
   db.prepare("UPDATE leads SET score = ?, level = ?, updated_at = ? WHERE session_id = ?").run(
@@ -568,7 +569,11 @@ export function getLead(db: DatabaseSync, id: string, role: Role): LeadDetail | 
       db.prepare("SELECT questionnaire_version FROM sessions WHERE id = ?").get(row.session_id),
     );
     const answers = answerRows(db, row.session_id);
-    detail.answers = questionsFor(version?.questionnaire_version ?? null).map((question) => {
+    const catalog = questionsFor(version?.questionnaire_version ?? null);
+    if (detail.score != null) {
+      detail.scoreMax = catalog.filter((question) => question.scored).length * ANSWER_POINTS.sim;
+    }
+    detail.answers = catalog.map((question) => {
       const saved = answers.find((answer) => answer.question_id === question.id);
       return {
         questionId: question.id,

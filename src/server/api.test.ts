@@ -8,7 +8,7 @@ import test, { after, before } from "node:test";
 import type { Server } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { LEVEL_PENDING, RESULT_COPY } from "../shared/copy.js";
-import { LEGACY_QUESTIONS, QUESTIONS } from "../shared/questions.js";
+import { ELEVEN_QUESTION_VERSION, LEGACY_QUESTIONS, QUESTIONS } from "../shared/questions.js";
 import type { AnswerValue } from "../shared/types.js";
 import { createApp } from "./app.js";
 import { authenticate, createLead, createSession, finishSession, getLead, openDatabase, saveAnswer } from "./db.js";
@@ -49,7 +49,7 @@ function jar() {
   };
 }
 
-const level2: AnswerValue[] = ["sim", "sim", "sim", "sim", "sim", "nao", "nao", "nao", "nao", "nao"];
+const level2: AnswerValue[] = ["sim", "sim", "sim", "sim", "sim", "nao", "nao", "nao"];
 
 async function openSession(
   request: ReturnType<typeof jar>,
@@ -99,13 +99,7 @@ test("public result hides the score and a lead keeps campaign origin", async () 
   assert.equal(waiting.levelLabel, LEVEL_PENDING);
   assert.equal("score" in waiting, false);
 
-  const audiometry = await request(`/api/sessions/${id}/answers`, {
-    method: "POST",
-    body: JSON.stringify({ questionId: 11, value: "as_vezes" }),
-  });
-  assert.equal(audiometry.status, 400);
-
-  for (let index = 0; index < level2.length; index += 1) {
+  for (let index = 0; index < level2.length - 1; index += 1) {
     const saved = await request(`/api/sessions/${id}/answers`, {
       method: "POST",
       body: JSON.stringify({ questionId: index + 1, value: level2[index] }),
@@ -114,11 +108,16 @@ test("public result hides the score and a lead keeps campaign origin", async () 
   }
   const tooSoon = await request(`/api/sessions/${id}/finish`, { method: "POST", body: "{}" });
   assert.equal(tooSoon.status, 400);
-  const savedExtra = await request(`/api/sessions/${id}/answers`, {
+  const savedLast = await request(`/api/sessions/${id}/answers`, {
     method: "POST",
-    body: JSON.stringify({ questionId: 11, value: "sim" }),
+    body: JSON.stringify({ questionId: 8, value: level2[7] }),
   });
-  assert.equal(savedExtra.status, 200);
+  assert.equal(savedLast.status, 200);
+  const removed = await request(`/api/sessions/${id}/answers`, {
+    method: "POST",
+    body: JSON.stringify({ questionId: 9, value: "sim" }),
+  });
+  assert.equal(removed.status, 400);
 
   const finished = await request(`/api/sessions/${id}/finish`, { method: "POST", body: "{}" });
   assert.equal(finished.status, 200);
@@ -168,51 +167,32 @@ test("public result hides the score and a lead keeps campaign origin", async () 
   assert.equal(clinical.body.role, "avaliacao");
   const detail = await avaliacao(`/api/admin/leads/${helena.id}`);
   assert.equal(detail.body.score, 20);
-  assert.equal(detail.body.answers.length, 11);
+  assert.equal(detail.body.scoreMax, 32);
+  assert.equal(detail.body.answers.length, 8);
   assert.equal(detail.body.answers[0].text, QUESTIONS[0].text);
   assert.equal(detail.body.answers[0].label, "Sim");
-  assert.equal(detail.body.answers[10].text, QUESTIONS[10].text);
-  assert.equal(detail.body.answers[10].label, "Sim");
-  assert.equal(detail.body.answers[10].scored, false);
+  assert.equal(detail.body.answers[7].text, QUESTIONS[7].text);
 
   const closed = await request(`/api/sessions/${id}/close`, { method: "POST", body: "{}" });
   assert.equal(closed.status, 200);
   assert.match(closed.body.message, /especialistas entrará em contato/);
 });
 
-test("answering the audiometry question does not change the score", async () => {
-  const request = jar();
-  const created = await openSession(request, {
-    purposeAccepted: true,
-    dataAccepted: true,
-    name: "Lia Nunes",
-    whatsapp: "21988887777",
-    tracking: { origem: "totem" },
-  });
-  const id = created.body.id as string;
-  for (let index = 0; index < level2.length; index += 1) {
-    await request(`/api/sessions/${id}/answers`, {
-      method: "POST",
-      body: JSON.stringify({ questionId: index + 1, value: level2[index] }),
-    });
-  }
-  await request(`/api/sessions/${id}/answers`, {
-    method: "POST",
-    body: JSON.stringify({ questionId: 11, value: "nao" }),
-  });
-  const finished = await request(`/api/sessions/${id}/finish`, { method: "POST", body: "{}" });
-  assert.equal(finished.body.title, RESULT_COPY[2].title);
-
-  const staff = jar();
-  await staff("/api/admin/login", {
-    method: "POST",
-    body: JSON.stringify({ email: "avaliacao@ouvix.local", password: "ouvix-demo" }),
-  });
-  const list = await staff("/api/admin/leads?origin=totem");
-  const lia = list.body.leads.find((item: { name: string }) => item.name === "Lia Nunes");
-  const detail = await staff(`/api/admin/leads/${lia.id}`);
-  assert.equal(detail.body.score, 20);
-  assert.equal(detail.body.answers[10].label, "Não");
+test("the previous eleven-question session still scores out of 40", () => {
+  const sessionId = createSession(db, { origem: "totem" });
+  db.prepare("UPDATE sessions SET questionnaire_version = ? WHERE id = ?").run(ELEVEN_QUESTION_VERSION, sessionId);
+  const answers = ["sim", "sim", "sim", "sim", "sim", "nao", "nao", "nao", "nao", "nao", "sim"] as AnswerValue[];
+  answers.forEach((value, index) => saveAnswer(db, sessionId, index + 1, value));
+  finishSession(db, sessionId);
+  const lead = createLead(db, sessionId, "Lia Nunes", "21988887777");
+  const detail = getLead(db, lead.id, "avaliacao");
+  assert.ok(detail);
+  assert.equal(detail.score, 20);
+  assert.equal(detail.scoreMax, 40);
+  assert.equal(detail.level, 2);
+  assert.equal(detail.answers?.length, 11);
+  assert.equal(detail.answers?.[10].scored, false);
+  assert.equal(detail.answers?.[10].label, "Sim");
 });
 
 test("older sessions keep the questionnaire they answered", () => {
@@ -226,6 +206,7 @@ test("older sessions keep the questionnaire they answered", () => {
   assert.equal(detail.answers?.length, 10);
   assert.equal(detail.answers?.[0].text, LEGACY_QUESTIONS[0].text);
   assert.equal(detail.score, 4);
+  assert.equal(detail.scoreMax, 40);
 });
 
 test("an existing database keeps old leads and accepts a lead before the test ends", () => {
@@ -328,16 +309,12 @@ test("a started test that is not finished is counted apart from completed tests"
   assert.equal(afterStart.body.sessionsFinished, before.body.sessionsFinished);
 
   const id = created.body.id as string;
-  for (let index = 0; index < 10; index += 1) {
+  for (let index = 0; index < 8; index += 1) {
     await request(`/api/sessions/${id}/answers`, {
       method: "POST",
       body: JSON.stringify({ questionId: index + 1, value: "nao" }),
     });
   }
-  await request(`/api/sessions/${id}/answers`, {
-    method: "POST",
-    body: JSON.stringify({ questionId: 11, value: "nao" }),
-  });
   const finished = await request(`/api/sessions/${id}/finish`, { method: "POST", body: "{}" });
   assert.equal(finished.status, 200);
 

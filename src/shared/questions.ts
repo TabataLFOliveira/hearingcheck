@@ -3,12 +3,15 @@ import type { AnswerValue } from "./types.js";
 export type Question = {
   id: number;
   text: string;
-  /** Ten items make the 0–40 score. The audiometry item is stored and left out of that score. */
+  /** Scored items use Sim = 4, Às vezes = 2, Não = 0. */
   scored: boolean;
 };
 
-/** Questionnaire shown to new visitors after the clinic revised the order and wording. */
-export const QUESTIONNAIRE_VERSION = "2026-11-26";
+/** Eight-question questionnaire now shown to new visitors. */
+export const QUESTIONNAIRE_VERSION = "2026-12-01";
+
+/** Eleven-question revision kept for sessions started before the eight-question cut. */
+export const ELEVEN_QUESTION_VERSION = "2026-11-26";
 
 export const QUESTIONS: Question[] = [
   { id: 1, text: "Sente que está deixando de aproveitar a vida ou ficando em desvantagem por não ouvir bem?", scored: true },
@@ -19,6 +22,10 @@ export const QUESTIONS: Question[] = [
   { id: 6, text: "Fica difícil bater papo e acompanhar a conversa com amigos e parentes na sala de casa?", scored: true },
   { id: 7, text: "Você sente que as pessoas ao seu redor perdem a paciência ou não entendem a sua dificuldade?", scored: true },
   { id: 8, text: "Evita ir a reuniões, eventos ou lugares com muita gente por causa da audição?", scored: true },
+];
+
+export const ELEVEN_QUESTIONS: Question[] = [
+  ...QUESTIONS,
   { id: 9, text: "Essa dificuldade para escutar já te deixou triste, desanimado ou chateado?", scored: true },
   { id: 10, text: "Você evita ou atende menos o telefone por achar difícil ouvir quem está do outro lado?", scored: true },
   { id: 11, text: "Você já fez um exame de audiometria alguma vez?", scored: false },
@@ -39,7 +46,9 @@ export const LEGACY_QUESTIONS: Question[] = [
 ];
 
 export function questionsFor(version: string | null): Question[] {
-  return version === QUESTIONNAIRE_VERSION ? QUESTIONS : LEGACY_QUESTIONS;
+  if (version === QUESTIONNAIRE_VERSION) return QUESTIONS;
+  if (version === ELEVEN_QUESTION_VERSION) return ELEVEN_QUESTIONS;
+  return LEGACY_QUESTIONS;
 }
 
 export function allowedAnswers(question: Question): AnswerValue[] {

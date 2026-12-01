@@ -11,7 +11,7 @@
               Nome e WhatsApp
                        ↓
                  Questionário
-        10 perguntas pontuadas + audiometria
+              8 perguntas pontuadas
                        ↓
             Resultado sem pontuação
                        ↓

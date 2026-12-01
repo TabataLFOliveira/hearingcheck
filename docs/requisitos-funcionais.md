@@ -6,7 +6,7 @@ RF02 - O sistema deve apresentar informações sobre a finalidade do teste antes
 
 RF03 - O sistema deve solicitar o aceite dos termos e consentimento LGPD.
 
-RF04 - O sistema deve apresentar 10 perguntas que entram na pontuação e uma pergunta sobre audiometria que fica fora do cálculo.
+RF04 - O sistema deve apresentar 8 perguntas, todas pontuadas. Sessões anteriores mantêm o questionário com que foram respondidas.
 
 RF05 - O sistema deve exibir uma barra de progresso durante o preenchimento.
 

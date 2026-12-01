@@ -88,6 +88,8 @@ A sugestão para cálculo e classificação de resultados é esconder os número
 A pontuação interna do sistema continua a mesma da versão oficial (Sim = 4, Às vezes = 2, Não = 0). O resultado máximo é 40 pontos. O resultado pode ser classificado em: Nível 1: De 0 a 8 pontos – Audição Saudável; Nível 2: De 10 a 24 pontos – Alerta Leve a Moderado e; Nível 3: De 26 a 40 pontos – Alerta Importante / Severo.
 	Ao longo do desenvolvimento do sistema irei criando mensagens de tela, textos explicativos e ações para chamadas de contato com a clínica.
 
+O questionário publicado passou a ter 8 perguntas. A pontuação continua Sim = 4, Às vezes = 2 e Não = 0, com máximo de 32. As faixas proporcionais estão em `docs/business-rules.md`.
+
 ## REFERÊNCIAS BIBLIOGRÁFICAS
 
 ACADEMIA BRASILEIRA DE AUDIOLOGIA. ASSOCIAÇÃO DOS ASPECTOS EMOCIONAIS E SOCIAIS POR MEIO DO QUESTIONÁRIO HHIE-S E ACHADOS AUDIOMÉTRICOS EM IDOSOS. Disponível em: <https://audiologiabrasil.org.br/38eia/anais-trabalhos-consulta/866> Acesso em: 07 jul 26 ás 18h.
