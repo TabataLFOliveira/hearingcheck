@@ -33,19 +33,20 @@ after(async () => {
 });
 
 function jar() {
-  let cookie = "";
+  const cookies = new Map<string, string>();
   return async function request(path: string, init: RequestInit = {}) {
     const headers = new Headers(init.headers);
-    if (cookie) headers.set("cookie", cookie);
+    if (cookies.size > 0) headers.set("cookie", [...cookies.values()].join("; "));
     if (init.body && !headers.has("content-type")) headers.set("content-type", "application/json");
     const response = await fetch(base + path, { ...init, headers });
     for (const item of response.headers.getSetCookie()) {
       const [pair] = item.split(";");
-      if (pair.startsWith("hc_admin=") && !item.includes("Max-Age=0")) cookie = pair;
-      if (item.includes("Max-Age=0")) cookie = "";
+      const name = pair.split("=")[0];
+      if (item.includes("Max-Age=0")) cookies.delete(name);
+      else cookies.set(name, pair);
     }
     const text = await response.text();
-    return { status: response.status, body: text ? JSON.parse(text) : null };
+    return { status: response.status, headers: response.headers, body: text ? JSON.parse(text) : null };
   };
 }
 
@@ -321,6 +322,41 @@ test("a started test that is not finished is counted apart from completed tests"
   const afterFinish = await staff("/api/admin/summary?days=30");
   assert.equal(afterFinish.body.sessionsUnfinished, before.body.sessionsUnfinished);
   assert.equal(afterFinish.body.sessionsFinished, before.body.sessionsFinished + 1);
+});
+
+test("a test cookie is required and the panel stays closed", async () => {
+  const owner = jar();
+  const created = await openSession(owner, {
+    purposeAccepted: true,
+    dataAccepted: true,
+    name: "Clara Segura",
+    whatsapp: "11944443333",
+    tracking: { origem: "site" },
+  });
+  assert.equal(created.status, 201);
+  assert.match(created.headers.get("set-cookie") ?? "", /HttpOnly/);
+  assert.match(created.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
+  const id = created.body.id as string;
+
+  const stranger = jar();
+  const read = await stranger(`/api/sessions/${id}`);
+  assert.equal(read.status, 401);
+  const changed = await stranger(`/api/sessions/${id}/answers`, {
+    method: "POST",
+    body: JSON.stringify({ questionId: 1, value: "sim" }),
+  });
+  assert.equal(changed.status, 401);
+  const finished = await stranger(`/api/sessions/${id}/finish`, { method: "POST", body: "{}" });
+  assert.equal(finished.status, 401);
+  const queue = await stranger("/api/admin/leads");
+  assert.equal(queue.status, 401);
+
+  const foreign = await stranger("/api/admin/login", {
+    method: "POST",
+    headers: { origin: "https://evil.example" },
+    body: JSON.stringify({ email: "recepcao@ouvix.local", password: "ouvix-demo" }),
+  });
+  assert.equal(foreign.status, 403);
 });
 
 test("a host password replaces the password already stored", () => {

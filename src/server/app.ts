@@ -19,14 +19,25 @@ import {
   isLeadStatus,
   isLevel,
   isOrigin,
+  issueSessionAccess,
   listLeads,
   readPublicSession,
   saveAnswer,
+  sessionAccessAllowed,
   summarize,
   updateLeadStatus,
   userForToken,
   type StaffUser,
 } from "./db.js";
+import {
+  adminCookie,
+  allowLogin,
+  allowNewSession,
+  clearCookie,
+  originAllowed,
+  securityHeaders,
+  sessionCookie,
+} from "./security.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const indexHtml = path.join(root, "dist", "index.html");
@@ -37,7 +48,12 @@ function cookieValue(header: string | undefined, name: string): string | undefin
   if (!header) return undefined;
   for (const part of header.split(";")) {
     const [key, ...rest] = part.trim().split("=");
-    if (key === name) return decodeURIComponent(rest.join("="));
+    if (key !== name) continue;
+    try {
+      return decodeURIComponent(rest.join("="));
+    } catch {
+      return undefined;
+    }
   }
   return undefined;
 }
@@ -69,9 +85,14 @@ function asyncRoute(handler: (req: AuthedRequest, res: Response) => Promise<void
   };
 }
 
+const TEST_COOKIE_SECONDS = 24 * 60 * 60;
+const ADMIN_COOKIE_SECONDS = 12 * 60 * 60;
+
 export function createApp(db: DatabaseSync) {
   const app = express();
+  if (process.env.RENDER) app.set("trust proxy", 1);
   app.disable("x-powered-by");
+  app.use(securityHeaders);
   app.use(express.json({ limit: "32kb" }));
 
   function requireStaff(req: AuthedRequest): StaffUser {
@@ -80,6 +101,16 @@ export function createApp(db: DatabaseSync) {
     const staff = userForToken(db, token);
     if (!staff) throw new DbError(401, "Sessão expirada.");
     return staff;
+  }
+
+  function requireTest(req: AuthedRequest, sessionId: string): void {
+    if (!sessionAccessAllowed(db, sessionId, cookieValue(req.header("cookie"), "hc_test"))) {
+      throw new DbError(401, "Sessão do teste expirada.");
+    }
+  }
+
+  function requireSameOrigin(req: AuthedRequest): void {
+    if (!originAllowed(req)) throw new DbError(403, "Origem da requisição recusada.");
   }
 
   app.get("/api/health", (_req, res) => {
@@ -93,15 +124,20 @@ export function createApp(db: DatabaseSync) {
       if (body.purposeAccepted !== true || body.dataAccepted !== true) {
         throw new DbError(400, "Aceite os dois termos para iniciar.");
       }
-      const tracking = (body.tracking ?? {}) as TrackingInput;
-      if (typeof tracking !== "object" || tracking == null) throw new DbError(400, "Origem inválida.");
+      const tracking = body.tracking ?? {};
+      if (typeof tracking !== "object" || tracking == null || Array.isArray(tracking)) {
+        throw new DbError(400, "Origem inválida.");
+      }
+      if (!allowNewSession(req)) throw new DbError(429, "Muitas tentativas. Aguarde um pouco e tente de novo.");
       const name = String(body.name ?? "");
       const whatsapp = String(body.whatsapp ?? "");
       db.exec("BEGIN");
       try {
-        const id = createSession(db, tracking);
+        const id = createSession(db, tracking as TrackingInput);
         const lead = createLead(db, id, name, whatsapp);
+        const token = issueSessionAccess(db, id);
         db.exec("COMMIT");
+        res.setHeader("Set-Cookie", sessionCookie(token, req, TEST_COOKIE_SECONDS));
         res.status(201).json({ id, conversion: "Lead", origin: lead.origin });
       } catch (error) {
         try {
@@ -117,16 +153,22 @@ export function createApp(db: DatabaseSync) {
   app.get(
     "/api/sessions/:id",
     asyncRoute(async (req, res) => {
-      res.json(readPublicSession(db, routeId(req.params.id)));
+      const id = routeId(req.params.id);
+      requireTest(req, id);
+      res.json(readPublicSession(db, id));
     }),
   );
 
   app.post(
     "/api/sessions/:id/answers",
     asyncRoute(async (req, res) => {
+      const id = routeId(req.params.id);
+      requireTest(req, id);
       const value = req.body?.value as AnswerValue;
+      const questionId = req.body?.questionId;
+      if (!Number.isInteger(questionId)) throw new DbError(400, "Pergunta inválida.");
       if (!ANSWER_VALUES.includes(value)) throw new DbError(400, "Resposta inválida.");
-      saveAnswer(db, routeId(req.params.id), Number(req.body?.questionId), value);
+      saveAnswer(db, id, questionId, value);
       res.json({ ok: true });
     }),
   );
@@ -134,14 +176,18 @@ export function createApp(db: DatabaseSync) {
   app.post(
     "/api/sessions/:id/finish",
     asyncRoute(async (req, res) => {
-      res.json(finishSession(db, routeId(req.params.id)));
+      const id = routeId(req.params.id);
+      requireTest(req, id);
+      res.json(finishSession(db, id));
     }),
   );
 
   app.post(
     "/api/sessions/:id/close",
     asyncRoute(async (req, res) => {
-      closeSession(db, routeId(req.params.id));
+      const id = routeId(req.params.id);
+      requireTest(req, id);
+      closeSession(db, id);
       res.json({ message: THANKS_LEAD });
     }),
   );
@@ -149,12 +195,14 @@ export function createApp(db: DatabaseSync) {
   app.post(
     "/api/admin/login",
     asyncRoute(async (req, res) => {
+      requireSameOrigin(req);
+      if (!allowLogin(req)) throw new DbError(429, "Muitas tentativas. Aguarde um pouco e tente de novo.");
       const email = String(req.body?.email ?? "");
       const password = String(req.body?.password ?? "");
       const staff = authenticate(db, email, password);
       if (!staff) throw new DbError(401, "E-mail ou senha incorretos.");
       const token = createAdminSession(db, staff.id);
-      res.setHeader("Set-Cookie", `hc_admin=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800`);
+      res.setHeader("Set-Cookie", adminCookie(token, req, ADMIN_COOKIE_SECONDS));
       res.json({ email: staff.email, name: staff.name, role: staff.role });
     }),
   );
@@ -164,7 +212,7 @@ export function createApp(db: DatabaseSync) {
     asyncRoute(async (req, res) => {
       const token = cookieValue(req.header("cookie"), "hc_admin");
       if (token) deleteAdminSession(db, token);
-      res.setHeader("Set-Cookie", "hc_admin=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0");
+      res.setHeader("Set-Cookie", clearCookie("hc_admin", req));
       res.json({ ok: true });
     }),
   );
@@ -225,6 +273,7 @@ export function createApp(db: DatabaseSync) {
   app.patch(
     "/api/admin/leads/:id",
     asyncRoute(async (req, res) => {
+      requireSameOrigin(req);
       const staff = requireStaff(req);
       if (!isLeadStatus(req.body?.status)) throw new DbError(400, "Status inválido.");
       res.json(updateLeadStatus(db, routeId(req.params.id), req.body.status, staff.role));

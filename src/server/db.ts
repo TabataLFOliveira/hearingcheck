@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -204,6 +204,9 @@ function migrate(db: DatabaseSync): void {
   if (!sessions.some((column) => column.name === "questionnaire_version")) {
     db.exec("ALTER TABLE sessions ADD COLUMN questionnaire_version TEXT");
   }
+  if (!sessions.some((column) => column.name === "access_hash")) {
+    db.exec("ALTER TABLE sessions ADD COLUMN access_hash TEXT");
+  }
 
   const score = columnInfo(db, "leads").find((column) => column.name === "score");
   if (!score || score.notnull !== 1) return;
@@ -332,6 +335,26 @@ function seedDemoLeads(db: DatabaseSync): void {
       lead.id,
     );
   }
+}
+
+export function issueSessionAccess(db: DatabaseSync, sessionId: string): string {
+  const token = randomBytes(32).toString("hex");
+  const hash = createHash("sha256").update(token).digest("hex");
+  db.prepare("UPDATE sessions SET access_hash = ? WHERE id = ?").run(hash, sessionId);
+  return token;
+}
+
+export function sessionAccessAllowed(db: DatabaseSync, sessionId: string, token: string | undefined): boolean {
+  const row = as<{ access_hash: string | null }>(
+    db.prepare("SELECT access_hash FROM sessions WHERE id = ?").get(sessionId),
+  );
+  if (!row) return false;
+  // Sessions started before this lock keep working until they finish.
+  if (!row.access_hash) return true;
+  if (!token) return false;
+  const actual = Buffer.from(createHash("sha256").update(token).digest("hex"), "hex");
+  const expected = Buffer.from(row.access_hash, "hex");
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
 export function createSession(db: DatabaseSync, trackingInput: TrackingInput): string {
@@ -482,14 +505,18 @@ export function createAdminSession(db: DatabaseSync, userId: string): string {
   return token;
 }
 
+const ADMIN_SESSION_MS = 12 * 60 * 60 * 1000;
+
 export function userForToken(db: DatabaseSync, token: string): StaffUser | undefined {
+  const cutoff = new Date(Date.now() - ADMIN_SESSION_MS).toISOString();
+  db.prepare("DELETE FROM admin_sessions WHERE created_at < ?").run(cutoff);
   return as<StaffUser>(
     db.prepare(
       `SELECT users.id, users.email, users.name, users.role
        FROM admin_sessions
        JOIN users ON users.id = admin_sessions.user_id
-       WHERE admin_sessions.token = ?`,
-    ).get(token),
+       WHERE admin_sessions.token = ? AND admin_sessions.created_at >= ?`,
+    ).get(token, cutoff),
   );
 }
 
